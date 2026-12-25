@@ -35,24 +35,31 @@ done
 TAG="${TAG:-v${VERSION}}"
 HOMEPAGE="${HOMEPAGE:-https://github.com/${REPO}}"
 
-sha_for() {
-  local file="$1"
-  local sha
-  sha=$(awk -v f="$file" '$2 == f || $2 == ("*" f) { print $1; exit }' "$CHECKSUMS")
-  if [ -z "$sha" ]; then
-    echo "missing checksum for $file in $CHECKSUMS" >&2
-    exit 1
-  fi
-  printf '%s' "$sha"
+# Find matching archive filename & sha256 in SHA256SUMS.txt for a target
+# Supports both "<name>-<version>-<target>.tar.gz" and "<name>-<target>.tar.gz".
+find_asset() {
+  local target="$1"
+  local f1="${NAME}-${VERSION}-${target}.tar.gz"
+  local f2="${NAME}-${target}.tar.gz"
+  local line
+  line=$(awk -v f1="$f1" -v f2="$f2" '
+    {
+      name = $2
+      sub(/^\*/, "", name)
+      if (name == f1 || name == f2) { print $1 " " name; exit }
+    }
+  ' "$CHECKSUMS")
+  printf '%s' "$line"
 }
 
-MACOS_ARM64_FILE="${NAME}-${VERSION}-macos-arm64.tar.gz"
-LINUX_ARM64_FILE="${NAME}-${VERSION}-linux-arm64.tar.gz"
-LINUX_X86_64_FILE="${NAME}-${VERSION}-linux-x86_64.tar.gz"
+MACOS_ARM64=$(find_asset "macos-arm64")
+LINUX_ARM64=$(find_asset "linux-arm64")
+LINUX_X86_64=$(find_asset "linux-x86_64")
 
-SHA_MACOS_ARM64=$(sha_for "$MACOS_ARM64_FILE")
-SHA_LINUX_ARM64=$(sha_for "$LINUX_ARM64_FILE")
-SHA_LINUX_X86_64=$(sha_for "$LINUX_X86_64_FILE")
+if [ -z "$MACOS_ARM64" ] && [ -z "$LINUX_ARM64" ] && [ -z "$LINUX_X86_64" ]; then
+  echo "no matching release archives found in $CHECKSUMS for $NAME" >&2
+  exit 1
+fi
 
 CLASS_NAME=$(printf '%s' "$NAME" | awk -F'[-_]' '{ for (i=1; i<=NF; i++) printf toupper(substr($i,1,1)) substr($i,2) }')
 
@@ -64,29 +71,73 @@ BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
 OUT="Formula/${NAME}.rb"
 mkdir -p Formula
 
-cat > "$OUT" <<RUBY
+{
+  cat <<RUBY
 class ${CLASS_NAME} < Formula
   desc "${DESC}"
   homepage "${HOMEPAGE}"
   version "${VERSION}"
   license "${LICENSE}"
+RUBY
+
+  if [ -n "$MACOS_ARM64" ]; then
+    SHA="${MACOS_ARM64%% *}"
+    FILE="${MACOS_ARM64#* }"
+    cat <<RUBY
 
   on_macos do
     if Hardware::CPU.arm?
-      url "${BASE_URL}/${MACOS_ARM64_FILE}"
-      sha256 "${SHA_MACOS_ARM64}"
+      url "${BASE_URL}/${FILE}"
+      sha256 "${SHA}"
     end
   end
+RUBY
+  fi
+
+  if [ -n "$LINUX_ARM64" ] && [ -n "$LINUX_X86_64" ]; then
+    SHA_ARM="${LINUX_ARM64%% *}"
+    FILE_ARM="${LINUX_ARM64#* }"
+    SHA_X64="${LINUX_X86_64%% *}"
+    FILE_X64="${LINUX_X86_64#* }"
+    cat <<RUBY
 
   on_linux do
     if Hardware::CPU.arm?
-      url "${BASE_URL}/${LINUX_ARM64_FILE}"
-      sha256 "${SHA_LINUX_ARM64}"
+      url "${BASE_URL}/${FILE_ARM}"
+      sha256 "${SHA_ARM}"
     else
-      url "${BASE_URL}/${LINUX_X86_64_FILE}"
-      sha256 "${SHA_LINUX_X86_64}"
+      url "${BASE_URL}/${FILE_X64}"
+      sha256 "${SHA_X64}"
     end
   end
+RUBY
+  elif [ -n "$LINUX_X86_64" ]; then
+    SHA_X64="${LINUX_X86_64%% *}"
+    FILE_X64="${LINUX_X86_64#* }"
+    cat <<RUBY
+
+  on_linux do
+    if Hardware::CPU.intel?
+      url "${BASE_URL}/${FILE_X64}"
+      sha256 "${SHA_X64}"
+    end
+  end
+RUBY
+  elif [ -n "$LINUX_ARM64" ]; then
+    SHA_ARM="${LINUX_ARM64%% *}"
+    FILE_ARM="${LINUX_ARM64#* }"
+    cat <<RUBY
+
+  on_linux do
+    if Hardware::CPU.arm?
+      url "${BASE_URL}/${FILE_ARM}"
+      sha256 "${SHA_ARM}"
+    end
+  end
+RUBY
+  fi
+
+  cat <<RUBY
 
   def install
     bin.install "${NAME}"
@@ -97,5 +148,6 @@ ${TEST_BLOCK}
   end
 end
 RUBY
+} > "$OUT"
 
 echo "Generated ${OUT} for ${NAME} ${VERSION}"
