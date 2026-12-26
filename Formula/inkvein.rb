@@ -1,23 +1,23 @@
 class Inkvein < Formula
   desc "Turn a CSV into a good-looking PDF report, fast"
   homepage "https://github.com/husseymarcos/inkvein"
-  version "0.3.0"
+  version "0.3.1"
   license "MIT"
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/husseymarcos/inkvein/releases/download/v0.3.0/inkvein-0.3.0-macos-arm64.tar.gz"
-      sha256 "a223f16fcb1c76f6dca817fbf38ad84a7116ae54a71ef9c05379b764c5ef689a"
+      url "https://github.com/husseymarcos/inkvein/releases/download/v0.3.1/inkvein-0.3.1-macos-arm64.tar.gz"
+      sha256 "1a75243b30bb2aa240805b9a1b2b813f3550a8d93ad35d0d67a097c17c703c07"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://github.com/husseymarcos/inkvein/releases/download/v0.3.0/inkvein-0.3.0-linux-arm64.tar.gz"
-      sha256 "29ab2b090b0f05bdfbdd62fa161cc798a1ebf39a20bf72495bc225cecd527e67"
+      url "https://github.com/husseymarcos/inkvein/releases/download/v0.3.1/inkvein-0.3.1-linux-arm64.tar.gz"
+      sha256 "d4d5058aaeb9c4e5a9af3996c580d25ab2e50d9b817c9fa2a31c3ae17613c692"
     else
-      url "https://github.com/husseymarcos/inkvein/releases/download/v0.3.0/inkvein-0.3.0-linux-x86_64.tar.gz"
-      sha256 "1faec079febc4293059c01e9c006943fd51ebb6cbccdf0264ca3d8def85dcb53"
+      url "https://github.com/husseymarcos/inkvein/releases/download/v0.3.1/inkvein-0.3.1-linux-x86_64.tar.gz"
+      sha256 "44195e023c2015534c83ff0fa324a9f7c5ec45cc40c03715bff7e20fcb0600d0"
     end
   end
 
